@@ -7,6 +7,9 @@ namespace Homeoffice
     /// </summary>
     public static class ZeitHelfer
     {
+        // Bindestrich sowie Halbgeviert-/Geviertstrich (automatische Office-Ersetzung)
+        static readonly char[] Trennzeichen = { '-', '\u2013', '\u2014' };
+
         /// <summary>
         /// Zerlegt einen Text wie "13:00 - 16:30", "8-12:00" oder "15:00-13:00"
         /// in Beginn und Ende. Sind die Zeiten vertauscht (Ende vor Beginn),
@@ -14,7 +17,7 @@ namespace Homeoffice
         /// </summary>
         public static void ZeitspanneLesen(string text, out TimeSpan beginn, out TimeSpan ende)
         {
-            string[] teile = text.Split('-');
+            string[] teile = text.Split(Trennzeichen);
             if (teile.Length != 2)
             {
                 throw new FormatException("Arbeitszeit nicht lesbar: '" + text + "'");

@@ -36,30 +36,50 @@ namespace Homeoffice
         {
             List<Eintrag> eintraege = new List<Eintrag>();
 
-            using (XLWorkbook mappe = new XLWorkbook(pfad))
+            // FileShare.ReadWrite erlaubt das Lesen, auch wenn die Datei in Excel geöffnet ist
+            using (FileStream stream = new FileStream(pfad, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (XLWorkbook mappe = new XLWorkbook(stream))
             {
                 IXLWorksheet blatt = mappe.Worksheet(1);
 
                 // Name und Vorname stehen im Kopf der Datei (nicht aus dem Dateinamen nehmen!)
                 string nachname = blatt.Cell(ZelleNachname).GetFormattedString().Trim();
                 string vorname = blatt.Cell(ZelleVorname).GetFormattedString().Trim();
-
-                int zeile = ErsteDatenzeile;
-                // So lange lesen, bis in Spalte A (Datum) nichts mehr steht
-                while (!blatt.Cell(zeile, SpalteDatum).IsEmpty())
+                if (string.IsNullOrWhiteSpace(nachname) || string.IsNullOrWhiteSpace(vorname))
                 {
+                    throw new FormatException("Name oder Vorname fehlt (Zellen " + ZelleNachname + "/" + ZelleVorname + ").");
+                }
+
+                int letzteZeile = blatt.LastRowUsed()?.RowNumber() ?? 0;
+                for (int zeile = ErsteDatenzeile; zeile <= letzteZeile; zeile++)
+                {
+                    IXLCell zelleDatum = blatt.Cell(zeile, SpalteDatum);
+                    string taetigkeit = blatt.Cell(zeile, SpalteTaetigkeit).GetFormattedString().Trim();
+                    string arbeitszeit = blatt.Cell(zeile, SpalteArbeitszeit).GetFormattedString().Trim();
+                    string vorgesetzter = blatt.Cell(zeile, SpalteVorgesetzter).GetFormattedString().Trim();
+
+                    // Komplett leere Zeilen (auch mit Leerzeichen) überspringen statt abzubrechen
+                    if (string.IsNullOrWhiteSpace(zelleDatum.GetFormattedString()) &&
+                        taetigkeit.Length == 0 && arbeitszeit.Length == 0 && vorgesetzter.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    if (taetigkeit.Length == 0 || vorgesetzter.Length == 0)
+                    {
+                        throw new FormatException("Tätigkeit oder Vorgesetzter fehlt in Zeile " + zeile + ".");
+                    }
+
                     Eintrag e = new Eintrag();
                     e.Nachname = nachname;
                     e.Vorname = vorname;
-                    e.Datum = DatumLesen(blatt.Cell(zeile, SpalteDatum));
-                    e.Taetigkeit = blatt.Cell(zeile, SpalteTaetigkeit).GetFormattedString().Trim();
-                    e.Vorgesetzter = blatt.Cell(zeile, SpalteVorgesetzter).GetFormattedString().Trim();
+                    e.Datum = DatumLesen(zelleDatum);
+                    e.Taetigkeit = taetigkeit;
+                    e.Vorgesetzter = vorgesetzter;
 
-                    string arbeitszeit = blatt.Cell(zeile, SpalteArbeitszeit).GetFormattedString();
                     ZeitHelfer.ZeitspanneLesen(arbeitszeit, out e.Beginn, out e.Ende);
 
                     eintraege.Add(e);
-                    zeile++;
                 }
             }
 
@@ -81,7 +101,7 @@ namespace Homeoffice
                 // Excel speichert Datumswerte intern als Zahl (Tage seit 1900)
                 return DateTime.FromOADate(zelle.GetDouble()).Date;
             }
-            return DateTime.ParseExact(zelle.GetFormattedString().Trim(), "dd.MM.yyyy",
+            return DateTime.ParseExact(zelle.GetFormattedString().Trim(), "d.M.yyyy",
                                        CultureInfo.InvariantCulture);
         }
     }
