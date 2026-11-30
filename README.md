@@ -29,15 +29,19 @@ homeoffice.exe /imp C:\Daten\Homeoffice
 |---|---|---|
 | **Extract** | Excel-Dateien mit ClosedXML lesen, Name/Vorname aus B3/B4, Daten ab Zeile 7 | `ExcelImport.cs` |
 | **Transform** | Arbeitszeit in Beginn/Ende zerlegen, vertauschte Zeiten tauschen, Dauer berechnen | `ZeitHelfer.cs` |
-
-Zellformat egal: Arbeitszeit und Datum werden erkannt, ob die Zelle als Text, Uhrzeit oder Datum formatiert ist. Erlaubt sind z. B. `8-12:00`, `08:00 - 12:15`, `13:00 – 15:30`, `08:00:00-09:30:00` sowie Datum `01.09.2024`, `1.9.2024`, `01.09.24`. Nicht lesbare Zeilen nennen Datei und Zeilennummer, die Datei wird dann komplett übersprungen.
 | **Load** | In SQLite schreiben, Doubletten per `UNIQUE` + `INSERT OR IGNORE` verwerfen | `Datenbank.cs` |
 
-Fehlerbehandlung 1 (vertauschte Zeiten): `ZeitHelfer.ZeitspanneLesen` – ist Ende < Beginn, werden beide getauscht.
+Zellformat egal: Arbeitszeit und Datum werden erkannt, ob die Zelle als Text, Uhrzeit oder Datum formatiert ist. Erlaubt sind z. B. `8-12:00`, `08:00 - 12:15`, `13:00 – 15:30`, `08:00:00-09:30:00` sowie Datum `01.09.2024`, `1.9.2024`, `01.09.24`.
 
-Fehlerbehandlung 2 (Doubletten): `UNIQUE`-Regel in Tabelle `Arbeitseintrag`. Greift innerhalb einer Datei, zwischen Dateien und bei wiederholtem `/imp`.
+Fehlerbehandlung 1 (vertauschte Zeiten): `ZeitHelfer.ZeitspanneLesen` – ist Ende < Beginn, werden beide getauscht. Arbeitszeiten über Mitternacht (`22:00 - 2:00`) sind davon nicht zu unterscheiden und werden deshalb ebenfalls getauscht (02:00 - 22:00).
+
+Fehlerbehandlung 2 (Doubletten): `UNIQUE`-Regel in Tabelle `Arbeitseintrag`. Greift innerhalb einer Datei, zwischen Dateien und bei wiederholtem `/imp`. Groß-/Kleinschreibung von Namen und Tätigkeiten spielt dabei keine Rolle (`COLLATE NOCASE`).
+
+Unlesbare Zeilen (z. B. Vorgesetzter fehlt, Arbeitszeit `24:00`) werden einzeln übersprungen und gemeldet, die übrigen Zeilen der Datei werden importiert. Das Programm endet dann mit Exit-Code 1.
 
 Die Datenbank wird nie gelöscht. `CREATE TABLE IF NOT EXISTS` legt Tabellen nur beim allerersten Lauf an, danach wird nur weiter befüllt.
+
+Die fertige, leere Datenbank (nur Tabellen) liegt unter `datenbank/homeoffice.db`. Kopiert man sie in den Ordner mit den Excel-Dateien, füllt das Programm sie nur noch. Fehlt sie dort, legt das Programm sie mit demselben Schema selbst an.
 
 Details: [Datenbankmodell](doku/Datenbankmodell.md) · [Testprotokoll](doku/Testprotokoll.md) · Schema: `SqlTabellen` in [Datenbank.cs](Homeoffice/Datenbank.cs)
 
@@ -54,6 +58,7 @@ Homeoffice/
   Properties/launchSettings.json   Startprofile für F5 (Hauptordner, testdaten)
   Properties/PublishProfiles/
     Schulrechner.pubxml            Profil für die abzugebende exe
+datenbank/homeoffice.db            Leere Datenbank (nur Tabellen)
 doku/                              Datenbankmodell, Testprotokoll
 testdaten/                         Excel-Testdateien inkl. Fehlerfälle
 ```
@@ -99,17 +104,11 @@ Konsole:
 dotnet publish Homeoffice\Homeoffice.csproj -p:PublishProfile=Schulrechner
 ```
 
-Ergebnis: `abgabe\homeoffice.exe` (ca. 12,7 MB). Eine einzige Datei inkl. ClosedXML und SQLite, benötigt die .NET-8-Runtime (auf den Schulrechnern vorhanden).
-
-Falls ein Rechner ohne .NET 8 die exe ausführen soll (ca. 37 MB, Runtime eingebaut):
-
-```bat
-dotnet publish Homeoffice\Homeoffice.csproj -p:PublishProfile=Schulrechner --self-contained true -p:EnableCompressionInSingleFile=true
-```
+Ergebnis: `abgabe\homeoffice.exe` (ca. 37 MB). Eine einzige Datei inkl. ClosedXML, SQLite und .NET-8-Runtime – auf dem Zielrechner muss nichts installiert sein.
 
 ## Vor der Abgabe
 
 - [x] Namen in `Program.cs` (`Projektbeteiligte`) eintragen
 - [ ] In VS 2022 Community öffnen, erstellen, einmal mit F5 testen
 - [ ] exe auf einem Schulrechner testen
-- [ ] VS-Projekt zippen (ohne `bin`, `obj`, `abgabe`) + `homeoffice.exe` in Moodle hochladen
+- [ ] VS-Projekt zippen (ohne `bin`, `obj`, `abgabe`, mit `datenbank/homeoffice.db`) + `homeoffice.exe` in Moodle hochladen

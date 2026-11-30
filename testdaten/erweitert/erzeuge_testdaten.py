@@ -145,11 +145,11 @@ dateien.append(("homeoffice_Meier_Jonas_1.xlsx", "Meier", "Jonas", [
 dateien.append(("homeoffice_Schulz_Tom_1.xlsx", "Schulz", "Tom", [],
                 "Leere Datei (nur Kopf) -> 0 Zeilen, kein Fehler"))
 
-# 11) Defekte Datei: Arbeitszeit nicht lesbar -> komplette Datei wird übersprungen
+# 11) Defekte Zeile: Arbeitszeit nicht lesbar -> nur diese Zeile wird übersprungen
 dateien.append(("homeoffice_Wagner_Eva_1.xlsx", "Wagner", "Eva", [
     [D(2024, 10, 14), "Ticketbearbeitung", "8:00 - 12:00", "4:00", "Jensen"],
     [D(2024, 10, 15), "Ticketbearbeitung", "ganztags", "8:00", "Jensen"],
-], "Fehlerfall: 'ganztags' nicht lesbar -> Datei übersprungen, nichts importiert"))
+], "Fehlerfall: 'ganztags' nicht lesbar -> Zeile übersprungen, 1 Zeile importiert"))
 
 # 12) Dateien, die NICHT importiert werden dürfen
 dateien.append(("homeofficeLange_Ute_1.xlsx", "Lange", "Ute", [
@@ -208,10 +208,10 @@ def simulieren(ordner):
     for pfad in pfade:
         ws = openpyxl.load_workbook(pfad).worksheets[0]
         nach, vor = str(ws["B3"].value).strip(), str(ws["B4"].value).strip()
-        try:
-            eintraege = []
-            r = 7
-            while ws.cell(r, 1).value is not None:
+        eintraege = []
+        r = 7
+        while ws.cell(r, 1).value is not None:
+            try:
                 d = ws.cell(r, 1).value
                 d = d.date() if isinstance(d, dt.datetime) else dt.datetime.strptime(d.strip(), "%d.%m.%Y").date()
                 teile = str(ws.cell(r, 3).value).split("-")
@@ -220,10 +220,9 @@ def simulieren(ordner):
                 b, e = sorted((uhrzeit(teile[0]), uhrzeit(teile[1])))
                 key = (nach, vor, d, b, e, str(ws.cell(r, 2).value).strip(), str(ws.cell(r, 5).value).strip())
                 eintraege.append(key)
-                r += 1
-        except ValueError:
-            defekt += 1
-            continue
+            except ValueError:
+                defekt += 1      # nur diese Zeile überspringen
+            r += 1
         for key in eintraege:
             gelesen += 1
             if key in db:
@@ -248,7 +247,7 @@ def bericht(titel, ordner):
               f"| `/imp` Zeilen gelesen | {gelesen} |",
               f"| `/imp` Neu in Datenbank | {neu} |",
               f"| `/imp` Doubletten | {doppelt} |",
-              f"| `/imp` Fehlerhafte Dateien | {defekt} |",
+              f"| `/imp` Fehlerhafte Zeilen | {defekt} |",
               f"| `/imp` erneut | {gelesen} gelesen, 0 neu, {gelesen} Doubletten |",
               f"| `/count` | {len(db)} |",
               f"| `/max` | {hm(db[maxkey])} h am {maxkey[2]:%d.%m.%Y} ({maxkey[0]}, "

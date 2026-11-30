@@ -31,7 +31,10 @@ Testdaten: Ordner [`testdaten/`](../testdaten). Datenbank vor Test 1 gelöscht.
 | 10 | `homeoffice.exe` ohne Parameter | Hilfe | ok |
 | 11 | `/imp` mit `~$homeoffice-x.xlsx` und `homeofficex.xlsx` im Ordner | Beide ignoriert (Sperrdatei bzw. kein Trennzeichen), weiterhin 8 Dateien | ok |
 | 12 | Musterdatei mit allen Zellen auf Format Text umgestellt, `/imp` in leerem Ordner | 7 gelesen, 6 neu, 1 Doublette, `/time` Mustermann 21:45 | ok |
-| 13 | Datei mit Datum `31.02.2024` bzw. Arbeitszeit `9 bis 10` | Datei übersprungen mit Meldung „Zeile 9: Datum nicht lesbar" bzw. „Zeile 10: Arbeitszeit nicht lesbar" | ok |
+| 13 | Datei mit Datum `31.02.2024` bzw. Arbeitszeit `9 bis 10` | Zeile übersprungen mit Meldung „Zeile 9: Datum nicht lesbar" bzw. „Zeile 10: Arbeitszeit nicht lesbar", übrige Zeilen importiert | ok |
+| 14 | `homeoffice.exe /imp` mit `datenbank/homeoffice.db` im Ordner | Wie Test 2, vorhandene Datenbank wird nur gefüllt | ok |
+
+Automatische Tests (`Homeoffice.Tests`) prüfen zusätzlich: fehlerhafte Zeilen (Tätigkeit fehlt, `8:00 - 24:00`) werden übersprungen und die gültige Zeile derselben Datei wird gelesen; ein Datensatz in anderer Groß-/Kleinschreibung wird als Doublette erkannt.
 
 ## Nachrechnung Testfall 7
 

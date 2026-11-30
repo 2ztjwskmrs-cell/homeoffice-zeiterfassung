@@ -99,6 +99,7 @@ namespace Homeoffice
             int neu = 0;
             int doubletten = 0;
             int fehlerhafteDateien = 0;
+            int fehlerhafteZeilen = 0;
 
             using (SQLiteConnection verbindung = Datenbank.Oeffnen(ordner))
             {
@@ -111,9 +112,14 @@ namespace Homeoffice
                         List<Eintrag> eintraege;
                         try
                         {
-                            // Erst die ganze Datei lesen, dann schreiben. So landet von
-                            // einer kaputten Datei nichts halb in der Datenbank.
-                            eintraege = ExcelImport.DateiLesen(datei);
+                            // Erst die ganze Datei lesen, dann schreiben. Einzelne unlesbare
+                            // Zeilen werden gemeldet, der Rest der Datei wird importiert.
+                            eintraege = ExcelImport.DateiLesen(datei, out List<string> zeilenFehler);
+                            foreach (string meldung in zeilenFehler)
+                            {
+                                Console.WriteLine("  Zeile übersprungen: " + Path.GetFileName(datei) + ", " + meldung);
+                            }
+                            fehlerhafteZeilen += zeilenFehler.Count;
                         }
                         catch (Exception ex)
                         {
@@ -143,13 +149,16 @@ namespace Homeoffice
             Console.WriteLine("  Zeilen gelesen:          " + gelesen);
             Console.WriteLine("  Neu in Datenbank:        " + neu);
             Console.WriteLine("  Doubletten übersprungen: " + doubletten);
+            if (fehlerhafteZeilen > 0)
+            {
+                Console.WriteLine("  Fehlerhafte Zeilen:      " + fehlerhafteZeilen);
+            }
             if (fehlerhafteDateien > 0)
             {
                 Console.WriteLine("  Fehlerhafte Dateien:     " + fehlerhafteDateien);
-                return 1;
             }
 
-            return 0;
+            return fehlerhafteZeilen + fehlerhafteDateien > 0 ? 1 : 0;
         }
 
         /// <summary>

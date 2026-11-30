@@ -23,6 +23,8 @@ Probleme der Excel-Struktur:
 4. **Datum im ISO-Format** `JJJJ-MM-TT` → richtig sortierbar als Text, Standardformat für SQLite.
 5. **Ende nie vor Beginn** – zusätzlich als `CHECK (Ende >= Beginn)` im Schema abgesichert.
 6. **Doubletten** über eine `UNIQUE`-Regel auf alle fachlichen Spalten von `Arbeitseintrag`. Beim Einfügen sorgt `INSERT OR IGNORE` dafür, dass ein vorhandener Datensatz nicht noch einmal geschrieben wird. Das wirkt innerhalb einer Datei, zwischen Dateien und bei erneutem Import.
+7. **Groß-/Kleinschreibung egal** – Namen und Tätigkeiten sind mit `COLLATE NOCASE` angelegt. `Mustermann` und `mustermann` sind derselbe Mitarbeiter, gespeichert bleibt die zuerst importierte Schreibweise. Einschränkung von SQLite: gilt nur für A–Z, nicht für Umlaute (`SCHRÖDER` ≠ `Schröder`).
+8. **Leere Datenbank liegt bei** unter `datenbank/homeoffice.db` (nur Tabellen, erzeugt aus `SqlTabellen` in `Datenbank.cs`). Wird das Schema geändert, muss sie neu erzeugt werden.
 
 ## Tabellen
 

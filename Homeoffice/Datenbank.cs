@@ -12,22 +12,26 @@ namespace Homeoffice
 
         // Tabellen werden nur angelegt, wenn sie noch nicht existieren.
         // Die Datenbank wird also NIE gelöscht oder neu erzeugt, sondern weiter gefüllt.
+        // COLLATE NOCASE: "Mustermann" und "mustermann" sind derselbe Mitarbeiter (gilt auch
+        // für die Doublettenprüfung). Die zuerst importierte Schreibweise bleibt gespeichert.
+        // ponytail: NOCASE kennt nur A-Z, "SCHRÖDER" und "Schröder" bleiben verschieden.
+        // Bei Bedarf Namen vor dem Speichern in C# vereinheitlichen.
         const string SqlTabellen = @"
             CREATE TABLE IF NOT EXISTS Mitarbeiter (
                 MitarbeiterID   INTEGER PRIMARY KEY AUTOINCREMENT,
-                Nachname        TEXT NOT NULL,
-                Vorname         TEXT NOT NULL,
+                Nachname        TEXT NOT NULL COLLATE NOCASE,
+                Vorname         TEXT NOT NULL COLLATE NOCASE,
                 UNIQUE (Nachname, Vorname)
             );
 
             CREATE TABLE IF NOT EXISTS Vorgesetzter (
                 VorgesetzterID  INTEGER PRIMARY KEY AUTOINCREMENT,
-                Nachname        TEXT NOT NULL UNIQUE
+                Nachname        TEXT NOT NULL COLLATE NOCASE UNIQUE
             );
 
             CREATE TABLE IF NOT EXISTS Taetigkeit (
                 TaetigkeitID    INTEGER PRIMARY KEY AUTOINCREMENT,
-                Bezeichnung     TEXT NOT NULL UNIQUE
+                Bezeichnung     TEXT NOT NULL COLLATE NOCASE UNIQUE
             );
 
             CREATE TABLE IF NOT EXISTS Arbeitseintrag (

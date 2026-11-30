@@ -487,3 +487,5 @@ $RECYCLE.BIN/
 abgabe/
 # Datenbank wird beim Import erzeugt
 *.db
+# Leere Datenbank (nur Tabellen) gehört zur Abgabe
+!datenbank/homeoffice.db
