@@ -52,7 +52,8 @@ namespace Homeoffice
         public static SQLiteConnection Oeffnen(string ordner)
         {
             string pfad = Path.Combine(ordner, Dateiname);
-            SQLiteConnection verbindung = new SQLiteConnection("Data Source=" + pfad);
+            string verbindungsText = new SQLiteConnectionStringBuilder { DataSource = pfad }.ConnectionString;
+            SQLiteConnection verbindung = new SQLiteConnection(verbindungsText);
             verbindung.Open();
 
             using (SQLiteCommand befehl = new SQLiteCommand("PRAGMA foreign_keys = ON;" + SqlTabellen, verbindung))

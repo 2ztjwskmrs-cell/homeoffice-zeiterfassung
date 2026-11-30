@@ -50,22 +50,17 @@ namespace Homeoffice
                 {
                     case "/n":
                         NamenAusgeben();
-                        break;
+                        return 0;
                     case "/imp":
-                        Importieren(ordner);
-                        break;
+                        return Importieren(ordner);
                     case "/show":
-                        Auswerten(ordner, Datenbank.AllesAnzeigen);
-                        break;
+                        return Auswerten(ordner, Datenbank.AllesAnzeigen);
                     case "/count":
-                        Auswerten(ordner, Datenbank.AnzahlAnzeigen);
-                        break;
+                        return Auswerten(ordner, Datenbank.AnzahlAnzeigen);
                     case "/max":
-                        Auswerten(ordner, Datenbank.MaximumAnzeigen);
-                        break;
+                        return Auswerten(ordner, Datenbank.MaximumAnzeigen);
                     case "/time":
-                        Auswerten(ordner, Datenbank.ZeitJeMitarbeiterAnzeigen);
-                        break;
+                        return Auswerten(ordner, Datenbank.ZeitJeMitarbeiterAnzeigen);
                     default:
                         Console.WriteLine("Unbekannter Befehl: " + args[0]);
                         HilfeAnzeigen();
@@ -77,8 +72,6 @@ namespace Homeoffice
                 Console.WriteLine("Fehler: " + ex.Message);
                 return 1;
             }
-
-            return 0;
         }
 
         static void NamenAusgeben()
@@ -93,13 +86,13 @@ namespace Homeoffice
         /// <summary>
         /// /imp – alle Excel-Dateien im Ordner einlesen und in die Datenbank schreiben.
         /// </summary>
-        static void Importieren(string ordner)
+        static int Importieren(string ordner)
         {
             string[] dateien = ExcelImport.DateienSuchen(ordner);
             Console.WriteLine(dateien.Length + " Excel-Datei(en) gefunden in " + ordner);
             if (dateien.Length == 0)
             {
-                return;
+                return 0;
             }
 
             int gelesen = 0;
@@ -153,25 +146,30 @@ namespace Homeoffice
             if (fehlerhafteDateien > 0)
             {
                 Console.WriteLine("  Fehlerhafte Dateien:     " + fehlerhafteDateien);
+                return 1;
             }
+
+            return 0;
         }
 
         /// <summary>
         /// Öffnet die Datenbank und führt die übergebene Auswertung aus.
         /// "auswertung" ist eine Methode als Parameter, z. B. Datenbank.AnzahlAnzeigen.
         /// </summary>
-        static void Auswerten(string ordner, Action<SQLiteConnection> auswertung)
+        static int Auswerten(string ordner, Action<SQLiteConnection> auswertung)
         {
             if (!File.Exists(Path.Combine(ordner, Datenbank.Dateiname)))
             {
                 Console.WriteLine("Keine Datenbank gefunden. Bitte zuerst /imp ausführen.");
-                return;
+                return 1;
             }
 
             using (SQLiteConnection verbindung = Datenbank.Oeffnen(ordner))
             {
                 auswertung(verbindung);
             }
+
+            return 0;
         }
 
         static void HilfeAnzeigen()
