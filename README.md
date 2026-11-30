@@ -9,11 +9,13 @@ Abgabe: 14.12.2026 vor Beginn der LF08-Stunde (Moodle).
 | Aufruf | Funktion |
 |---|---|
 | `homeoffice.exe /n` | Namen der Projektbeteiligten |
-| `homeoffice.exe /imp` | Alle `homeoffice_*.xlsx` im Ordner importieren |
+| `homeoffice.exe /imp` | Alle `homeoffice_*.xlsx` bzw. `homeoffice-*.xlsx` im Ordner importieren |
 | `homeoffice.exe /show` | Komplette Tabelle |
 | `homeoffice.exe /count` | Anzahl der Einträge |
 | `homeoffice.exe /max` | Längste Arbeitszeit mit Datum |
 | `homeoffice.exe /time` | Gesamtarbeitszeit je Mitarbeiter |
+
+Dateinamen: Nach `homeoffice` muss `_` oder `-` folgen, danach sind beide Trennzeichen gemischt erlaubt (z. B. `Homeoffice-Stundenzettel-Muster.xlsx`, `homeoffice-Meier_Anna_3.xlsx`). Groß-/Kleinschreibung egal.
 
 Gearbeitet wird im **aktuellen Verzeichnis**: dort liegen die Excel-Dateien und dort entsteht `homeoffice.db`. Optional als zweiter Parameter ein anderer Ordner:
 
@@ -27,6 +29,8 @@ homeoffice.exe /imp C:\Daten\Homeoffice
 |---|---|---|
 | **Extract** | Excel-Dateien mit ClosedXML lesen, Name/Vorname aus B3/B4, Daten ab Zeile 7 | `ExcelImport.cs` |
 | **Transform** | Arbeitszeit in Beginn/Ende zerlegen, vertauschte Zeiten tauschen, Dauer berechnen | `ZeitHelfer.cs` |
+
+Zellformat egal: Arbeitszeit und Datum werden erkannt, ob die Zelle als Text, Uhrzeit oder Datum formatiert ist. Erlaubt sind z. B. `8-12:00`, `08:00 - 12:15`, `13:00 – 15:30`, `08:00:00-09:30:00` sowie Datum `01.09.2024`, `1.9.2024`, `01.09.24`. Nicht lesbare Zeilen nennen Datei und Zeilennummer, die Datei wird dann komplett übersprungen.
 | **Load** | In SQLite schreiben, Doubletten per `UNIQUE` + `INSERT OR IGNORE` verwerfen | `Datenbank.cs` |
 
 Fehlerbehandlung 1 (vertauschte Zeiten): `ZeitHelfer.ZeitspanneLesen` – ist Ende < Beginn, werden beide getauscht.
@@ -47,6 +51,7 @@ Homeoffice/
   ZeitHelfer.cs                    Transform (Zeiten)
   Eintrag.cs                       Datenklasse für eine Zeile
   Datenbank.cs                     Load + Auswertungen
+  Properties/launchSettings.json   Startprofile für F5 (Hauptordner, testdaten)
   Properties/PublishProfiles/
     Schulrechner.pubxml            Profil für die abzugebende exe
 doku/                              Datenbankmodell, Testprotokoll
@@ -64,7 +69,16 @@ Abweichung zu den Unterrichtsbeispielen: Die Beispiele nutzen .NET Framework 4.7
 
 ## Bauen und testen
 
-In Visual Studio: `Homeoffice.sln` öffnen → Projekteigenschaften → Debuggen → Befehlszeilenargumente z. B. `/imp ..\..\..\..\testdaten` → F5.
+In Visual Studio: `Homeoffice.sln` öffnen, oben neben dem grünen Start-Pfeil ein Startprofil wählen, F5.
+
+| Startprofil | Arbeitet in |
+|---|---|
+| `imp (Hauptordner)`, `show (Hauptordner)`, `count …`, `max …`, `time …`, `n` | Hauptordner (dort, wo `Homeoffice.sln` liegt) |
+| `imp (testdaten)`, `show (testdaten)` | Ordner `testdaten` |
+
+Excel-Dateien also einfach in den Hauptordner legen, `homeoffice.db` entsteht ebenfalls dort. Kein Wechsel nach `bin\Debug\net8.0` nötig. Die Profile stehen in `Homeoffice/Properties/launchSettings.json`.
+
+Die abgegebene `homeoffice.exe` arbeitet unverändert im aktuellen Verzeichnis (bzw. im Ordner aus dem zweiten Parameter).
 
 Oder in der Konsole:
 
