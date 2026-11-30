@@ -66,14 +66,14 @@ Pruefe(ZeitHelfer.MinutenAlsText(1785) == "29:45", "MinutenAlsText 29:45");
 // 2. ExcelImport: Testdaten + Randfälle
 string testdatenOrdner = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "testdaten"));
 string[] testDateien = ExcelImport.DateienSuchen(testdatenOrdner);
-Pruefe(testDateien.Length == 5, "5 Excel-Dateien in testdaten/");
+Pruefe(testDateien.Length == 8, "8 Excel-Dateien in testdaten/");
 
 List<Eintrag> alleTestEintraege = new List<Eintrag>();
 foreach (string datei in testDateien)
 {
-    alleTestEintraege.AddRange(ExcelImport.DateiLesen(datei));
+    alleTestEintraege.AddRange(ExcelImport.DateiLesen(datei, out _));
 }
-Pruefe(alleTestEintraege.Count == 17, "17 Zeilen aus testdaten/ gelesen");
+Pruefe(alleTestEintraege.Count == 30, "30 Zeilen aus testdaten/ gelesen");
 
 // Semikolon im Ordnernamen testet gleichzeitig SQLiteConnectionStringBuilder
 string tempOrdner = Path.Combine(Path.GetTempPath(), "homeoffice_test;semikolon_" + Guid.NewGuid().ToString("N"));
@@ -103,7 +103,7 @@ try
     // Datei gleichzeitig offen halten (simuliert geöffnetes Excel unter Windows)
     using (FileStream sperre = new FileStream(randfallDatei, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
     {
-        List<Eintrag> randEintraege = ExcelImport.DateiLesen(randfallDatei);
+        List<Eintrag> randEintraege = ExcelImport.DateiLesen(randfallDatei, out _);
         Pruefe(randEintraege.Count == 2, "Leerzeile, Leerzeichen, offene Datei und 1.9.2024 gelesen");
         Pruefe(randEintraege[0].Datum == new DateTime(2024, 9, 1) && randEintraege[0].DauerMinuten == 120, "Zeile 1 korrekt");
         Pruefe(randEintraege[1].Datum == new DateTime(2024, 9, 2) && randEintraege[1].DauerMinuten == 180, "Zeile nach Leerzeile korrekt");
@@ -121,9 +121,9 @@ try
         ws.Cell("E7").Value = "Chef";
         wb.SaveAs(ohneNameDatei);
     }
-    PruefeFehler<FormatException>(() => ExcelImport.DateiLesen(ohneNameDatei), "Fehlender Nachname abgelehnt");
+    PruefeFehler<FormatException>(() => ExcelImport.DateiLesen(ohneNameDatei, out _), "Fehlender Nachname abgelehnt");
 
-    // Fehlende Tätigkeit muss abgewiesen werden
+    // Fehlerhafte Zeilen (Tätigkeit fehlt, 24:00) werden übersprungen, die gültige Zeile bleibt
     string ohneTaetigkeitDatei = Path.Combine(tempOrdner, "homeoffice_OhneTaetigkeit_1.xlsx");
     using (XLWorkbook wb = new XLWorkbook())
     {
@@ -133,9 +133,19 @@ try
         ws.Cell("A7").Value = "01.09.2024";
         ws.Cell("C7").Value = "8-10";
         ws.Cell("E7").Value = "Chef";
+        ws.Cell("A8").Value = "02.09.2024";
+        ws.Cell("B8").Value = "Test";
+        ws.Cell("C8").Value = "8:00 - 24:00";
+        ws.Cell("E8").Value = "Chef";
+        ws.Cell("A9").Value = "03.09.2024";
+        ws.Cell("B9").Value = "Test";
+        ws.Cell("C9").Value = "8-10";
+        ws.Cell("E9").Value = "Chef";
         wb.SaveAs(ohneTaetigkeitDatei);
     }
-    PruefeFehler<FormatException>(() => ExcelImport.DateiLesen(ohneTaetigkeitDatei), "Fehlende Tätigkeit abgelehnt");
+    List<Eintrag> gueltige = ExcelImport.DateiLesen(ohneTaetigkeitDatei, out List<string> zeilenFehler);
+    Pruefe(gueltige.Count == 1 && gueltige[0].Datum == new DateTime(2024, 9, 3) && zeilenFehler.Count == 2,
+           "Fehlerhafte Zeilen übersprungen, gültige Zeile gelesen");
 
     // 3. Datenbank-End-to-End (System.Data.SQLite.Core bringt native DLL nur für Windows mit)
     try
@@ -153,7 +163,7 @@ try
                 }
                 tx.Commit();
             }
-            Pruefe(neu == 13 && doubletten == 4, "Erstimport: 13 neu, 4 Doubletten");
+            Pruefe(neu == 18 && doubletten == 12, "Erstimport: 18 neu, 12 Doubletten");
 
             int neu2 = 0;
             using (SQLiteTransaction tx = verbindung.BeginTransaction())
@@ -166,14 +176,26 @@ try
             }
             Pruefe(neu2 == 0, "Zweitimport: 0 neu");
 
+            // Andere Groß-/Kleinschreibung ist derselbe Mitarbeiter und damit eine Doublette
+            Eintrag klein = alleTestEintraege[0];
+            klein.Nachname = klein.Nachname.ToLower();
+            klein.Taetigkeit = klein.Taetigkeit.ToUpper();
+            bool kleinNeu;
+            using (SQLiteTransaction tx = verbindung.BeginTransaction())
+            {
+                kleinNeu = Datenbank.EintragSpeichern(verbindung, tx, klein);
+                tx.Commit();
+            }
+            Pruefe(!kleinNeu, "Groß-/Kleinschreibung: Doublette erkannt");
+
             string countAusgabe = AusgabeErfassen(() => Datenbank.AnzahlAnzeigen(verbindung));
-            Pruefe(countAusgabe.Contains("13"), "/count zeigt 13");
+            Pruefe(countAusgabe.Contains("18"), "/count zeigt 18");
 
             string maxAusgabe = AusgabeErfassen(() => Datenbank.MaximumAnzeigen(verbindung));
             Pruefe(maxAusgabe.Contains("8:00 h") && maxAusgabe.Contains("03.09.2024") && maxAusgabe.Contains("Schröder"), "/max korrekt");
 
             string timeAusgabe = AusgabeErfassen(() => Datenbank.ZeitJeMitarbeiterAnzeigen(verbindung));
-            Pruefe(timeAusgabe.Contains("9:30") && timeAusgabe.Contains("29:45") && timeAusgabe.Contains("13:30"), "/time Summen korrekt");
+            Pruefe(timeAusgabe.Contains("9:30") && timeAusgabe.Contains("29:45") && timeAusgabe.Contains("13:30") && timeAusgabe.Contains("11:00"), "/time Summen korrekt");
         }
         // Pool leeren, damit Windows die .db-Datei vor Directory.Delete freigibt
         SQLiteConnection.ClearAllPools();

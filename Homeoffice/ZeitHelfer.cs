@@ -18,8 +18,6 @@ namespace Homeoffice
         public static void ZeitspanneLesen(string text, out TimeSpan beginn, out TimeSpan ende)
         {
             string[] teile = text.Split(Trennzeichen);
-            // Trennzeichen: Bindestrich "-" oder Gedankenstrich "–" (z. B. aus Word kopiert)
-            string[] teile = text.Split('-', '–');
             if (teile.Length != 2)
             {
                 throw new FormatException("Arbeitszeit nicht lesbar: '" + text + "'");

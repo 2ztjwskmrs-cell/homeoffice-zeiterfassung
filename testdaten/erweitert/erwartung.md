@@ -19,7 +19,7 @@ Automatisch erzeugt von `erzeuge_testdaten.py`. Datenbank vor jedem Szenario lö
 | `homeoffice_Fischer_Paul_2024-11.xlsx` | Fischer, Paul | 12 | November, letzte 2 Zeilen nur Vorgesetzter verschieden -> keine Doublette |
 | `homeoffice_Meier_Jonas_1.xlsx` | Meier, Jonas | 2 | Gleiche Zeilen wie Meier, Anna -> anderer Mitarbeiter, keine Doublette |
 | `homeoffice_Schulz_Tom_1.xlsx` | Schulz, Tom | 0 | Leere Datei (nur Kopf) -> 0 Zeilen, kein Fehler |
-| `homeoffice_Wagner_Eva_1.xlsx` | Wagner, Eva | 2 | Fehlerfall: 'ganztags' nicht lesbar -> Datei übersprungen, nichts importiert |
+| `homeoffice_Wagner_Eva_1.xlsx` | Wagner, Eva | 2 | Fehlerfall: 'ganztags' nicht lesbar -> Zeile übersprungen, 1 Zeile importiert |
 | `homeofficeLange_Ute_1.xlsx` | Lange, Ute | 1 | Kein Trennzeichen nach 'homeoffice' -> wird ignoriert |
 | `stunden_homeoffice_Lange_Ute_2.xlsx` | Lange, Ute | 1 | Beginnt nicht mit 'homeoffice' -> wird ignoriert |
 
@@ -28,12 +28,12 @@ Automatisch erzeugt von `erzeuge_testdaten.py`. Datenbank vor jedem Szenario lö
 | Prüfpunkt | Erwartet |
 |---|---|
 | `/imp` Dateien gefunden | 14 |
-| `/imp` Zeilen gelesen | 120 |
-| `/imp` Neu in Datenbank | 113 |
+| `/imp` Zeilen gelesen | 121 |
+| `/imp` Neu in Datenbank | 114 |
 | `/imp` Doubletten | 7 |
-| `/imp` Fehlerhafte Dateien | 1 |
-| `/imp` erneut | 120 gelesen, 0 neu, 120 Doubletten |
-| `/count` | 113 |
+| `/imp` Fehlerhafte Zeilen | 1 |
+| `/imp` erneut | 121 gelesen, 0 neu, 121 Doubletten |
+| `/count` | 114 |
 | `/max` | 14:30 h am 23.09.2024 (Krüger, 06:00 - 20:30) |
 
 `/time`:
@@ -46,6 +46,7 @@ Automatisch erzeugt von `erzeuge_testdaten.py`. Datenbank vor jedem Szenario lö
 | Krüger, Tim | 4 | 26:15 |
 | Meier, Jonas | 2 | 9:30 |
 | Nowak, Piotr | 30 | 153:30 |
+| Wagner, Eva | 1 | 4:00 |
 | Weber, Sophie | 24 | 14:30 |
 | van der Berg, Jan | 2 | 7:00 |
 | Özdemir, Ayşe | 3 | 13:30 |
@@ -54,13 +55,13 @@ Automatisch erzeugt von `erzeuge_testdaten.py`. Datenbank vor jedem Szenario lö
 
 | Prüfpunkt | Erwartet |
 |---|---|
-| `/imp` Dateien gefunden | 21 |
-| `/imp` Zeilen gelesen | 145 |
-| `/imp` Neu in Datenbank | 126 |
+| `/imp` Dateien gefunden | 22 |
+| `/imp` Zeilen gelesen | 151 |
+| `/imp` Neu in Datenbank | 132 |
 | `/imp` Doubletten | 19 |
-| `/imp` Fehlerhafte Dateien | 1 |
-| `/imp` erneut | 145 gelesen, 0 neu, 145 Doubletten |
-| `/count` | 126 |
+| `/imp` Fehlerhafte Zeilen | 1 |
+| `/imp` erneut | 151 gelesen, 0 neu, 151 Doubletten |
+| `/count` | 132 |
 | `/max` | 14:30 h am 23.09.2024 (Krüger, 06:00 - 20:30) |
 
 `/time`:
@@ -76,6 +77,8 @@ Automatisch erzeugt von `erzeuge_testdaten.py`. Datenbank vor jedem Szenario lö
 | Mustermann, Max | 8 | 29:45 |
 | Nowak, Piotr | 30 | 153:30 |
 | Schröder, Jörg | 3 | 13:30 |
+| Wagner, Eva | 1 | 4:00 |
+| Weber, Lena | 5 | 11:00 |
 | Weber, Sophie | 24 | 14:30 |
 | van der Berg, Jan | 2 | 7:00 |
 | Özdemir, Ayşe | 3 | 13:30 |

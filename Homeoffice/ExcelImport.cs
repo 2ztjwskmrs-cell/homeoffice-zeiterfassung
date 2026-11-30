@@ -44,10 +44,13 @@ namespace Homeoffice
 
         /// <summary>
         /// Liest alle Einträge aus einer Excel-Datei.
+        /// Unlesbare Zeilen werden übersprungen und in zeilenFehler gemeldet,
+        /// die übrigen Zeilen der Datei werden trotzdem importiert.
         /// </summary>
-        public static List<Eintrag> DateiLesen(string pfad)
+        public static List<Eintrag> DateiLesen(string pfad, out List<string> zeilenFehler)
         {
             List<Eintrag> eintraege = new List<Eintrag>();
+            zeilenFehler = new List<string>();
 
             // FileShare.ReadWrite erlaubt das Lesen, auch wenn die Datei in Excel geöffnet ist
             using (FileStream stream = new FileStream(pfad, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
@@ -68,7 +71,9 @@ namespace Homeoffice
                 {
                     IXLCell zelleDatum = blatt.Cell(zeile, SpalteDatum);
                     string taetigkeit = blatt.Cell(zeile, SpalteTaetigkeit).GetFormattedString().Trim();
-                    string arbeitszeit = blatt.Cell(zeile, SpalteArbeitszeit).GetFormattedString().Trim();
+                    // Arbeitszeit als Text lesen: egal ob die Zelle als Text oder als
+                    // Uhrzeit formatiert ist, der Inhalt "8:00 - 12:00" ist immer Text.
+                    string arbeitszeit = blatt.Cell(zeile, SpalteArbeitszeit).GetString().Trim();
                     string vorgesetzter = blatt.Cell(zeile, SpalteVorgesetzter).GetFormattedString().Trim();
 
                     // Komplett leere Zeilen (auch mit Leerzeichen) überspringen statt abzubrechen
@@ -78,37 +83,29 @@ namespace Homeoffice
                         continue;
                     }
 
-                    if (taetigkeit.Length == 0 || vorgesetzter.Length == 0)
-                    {
-                        throw new FormatException("Tätigkeit oder Vorgesetzter fehlt in Zeile " + zeile + ".");
-                    }
-
-                    Eintrag e = new Eintrag();
-                    e.Nachname = nachname;
-                    e.Vorname = vorname;
-                    e.Datum = DatumLesen(zelleDatum);
-                    e.Taetigkeit = taetigkeit;
-                    e.Vorgesetzter = vorgesetzter;
-
-                    ZeitHelfer.ZeitspanneLesen(arbeitszeit, out e.Beginn, out e.Ende);
-                    e.Taetigkeit = blatt.Cell(zeile, SpalteTaetigkeit).GetFormattedString().Trim();
-                    e.Vorgesetzter = blatt.Cell(zeile, SpalteVorgesetzter).GetFormattedString().Trim();
-
                     try
                     {
-                        e.Datum = DatumLesen(blatt.Cell(zeile, SpalteDatum));
-                        // Arbeitszeit als Text lesen: egal ob die Zelle als Text oder als
-                        // Uhrzeit formatiert ist, der Inhalt "8:00 - 12:00" ist immer Text.
-                        string arbeitszeit = blatt.Cell(zeile, SpalteArbeitszeit).GetString();
+                        if (taetigkeit.Length == 0 || vorgesetzter.Length == 0)
+                        {
+                            throw new FormatException("Tätigkeit oder Vorgesetzter fehlt.");
+                        }
+
+                        Eintrag e = new Eintrag();
+                        e.Nachname = nachname;
+                        e.Vorname = vorname;
+                        e.Datum = DatumLesen(zelleDatum);
+                        e.Taetigkeit = taetigkeit;
+                        e.Vorgesetzter = vorgesetzter;
+
                         ZeitHelfer.ZeitspanneLesen(arbeitszeit, out e.Beginn, out e.Ende);
+
+                        eintraege.Add(e);
                     }
                     catch (FormatException ex)
                     {
                         // Zeilennummer mitgeben, damit man den Fehler in Excel schnell findet
-                        throw new FormatException("Zeile " + zeile + ": " + ex.Message);
+                        zeilenFehler.Add("Zeile " + zeile + ": " + ex.Message);
                     }
-
-                    eintraege.Add(e);
                 }
             }
 
@@ -134,8 +131,6 @@ namespace Homeoffice
                 // Excel speichert Datumswerte intern als Zahl (Tage seit 1900)
                 return DateTime.FromOADate(zelle.GetDouble()).Date;
             }
-            return DateTime.ParseExact(zelle.GetFormattedString().Trim(), "d.M.yyyy",
-                                       CultureInfo.InvariantCulture);
 
             string text = zelle.GetString().Trim();
             DateTime datum;
