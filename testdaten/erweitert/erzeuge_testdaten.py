@@ -1,16 +1,10 @@
-"""
-Erzeugt zusätzliche Excel-Testdateien für homeoffice.exe auf Basis der Musterdatei
-../Homeoffice-Stundenzettel-Muster.xlsx und berechnet die erwarteten Ergebnisse
-(/imp, /count, /max, /time) in erwartung.md.
-
-Aufruf (aus diesem Ordner):  python erzeuge_testdaten.py
-Benötigt: openpyxl. Zufallswerte mit festem Seed -> bei jedem Lauf identische Dateien.
-"""
+# erzeugt die Testdateien in diesem Ordner und schreibt erwartung.md (braucht openpyxl)
 import datetime as dt
 import glob
 import os
 import random
-import re
+import shutil
+import tempfile
 
 import openpyxl
 
@@ -26,26 +20,28 @@ VORGESETZTE = ["Hansen", "Müller", "Petersen", "Franzen", "Jensen"]
 rnd = random.Random(2026)
 
 
-# ----------------------------------------------------------------------------
-# Hilfsfunktionen
-# ----------------------------------------------------------------------------
 def hm(minuten):
     return f"{minuten // 60}:{minuten % 60:02d}"
 
 
+def uhr_text(minuten, stil):
+    h = minuten // 60
+    mi = minuten % 60
+    if stil == "kurz" and mi == 0:
+        return str(h)
+    if stil == "punkt":
+        return f"{h}.{mi:02d}"
+    if stil == "null":
+        return f"{h:02d}:{mi:02d}"
+    return f"{h}:{mi:02d}"
+
+
 def zeit_text(beginn, ende, stil):
-    """Arbeitszeit in verschiedenen Schreibweisen, wie sie in echten Dateien vorkommen."""
-    def u(m, s):
-        h, mi = divmod(m, 60)
-        if s == "kurz" and mi == 0:
-            return str(h)                 # "8"
-        if s == "punkt":
-            return f"{h}.{mi:02d}"        # "8.30"
-        if s == "null":
-            return f"{h:02d}:{mi:02d}"    # "08:30"
-        return f"{h}:{mi:02d}"            # "8:30"
-    sep = {"kurz": "-", "punkt": "-", "null": " - ", "normal": " - "}[stil]
-    return u(beginn, stil) + sep + u(ende, stil)
+    if stil == "kurz" or stil == "punkt":
+        sep = "-"
+    else:
+        sep = " - "
+    return uhr_text(beginn, stil) + sep + uhr_text(ende, stil)
 
 
 def zufallstage(start, anzahl_tage, wahrscheinlichkeit):
@@ -68,11 +64,8 @@ def zufallszeile(datum, min_dauer, max_dauer, stile=("normal", "null", "kurz", "
     return [datum, rnd.choice(TAETIGKEITEN), text, hm(dauer), rnd.choice(VORGESETZTE)]
 
 
-# ----------------------------------------------------------------------------
-# Testdateien: (Dateiname, Nachname, Vorname, Zeilen, Beschreibung)
 # Zeile = [Datum, Tätigkeit, Arbeitszeit, Zeit (h), Vorgesetzter]
 # Datum als datetime = echtes Excel-Datum, als str = Text "TT.MM.JJJJ"
-# ----------------------------------------------------------------------------
 D = dt.datetime
 dateien = []
 
@@ -160,9 +153,6 @@ dateien.append(("stunden_homeoffice_Lange_Ute_2.xlsx", "Lange", "Ute", [
 ], "Beginnt nicht mit 'homeoffice' -> wird ignoriert"))
 
 
-# ----------------------------------------------------------------------------
-# Dateien schreiben (Musterdatei als Vorlage, damit Kopf und Formate passen)
-# ----------------------------------------------------------------------------
 def schreiben(pfad, nachname, vorname, zeilen):
     wb = openpyxl.load_workbook(MUSTER)
     ws = wb.worksheets[0]
@@ -185,15 +175,14 @@ for name, nachname, vorname, zeilen, _ in dateien:
     schreiben(os.path.join(HIER, name), nachname, vorname, zeilen)
 
 
-# ----------------------------------------------------------------------------
-# Erwartete Ergebnisse nachrechnen (gleiche Regeln wie homeoffice.exe)
-# ----------------------------------------------------------------------------
 def uhrzeit(t):
-    t = t.strip()
-    m = re.fullmatch(r"(\d{1,2})(?:[:.](\d{2}))?", t)
-    if not m:
+    teile = t.strip().replace(".", ":").split(":")
+    if len(teile) > 3:
         raise ValueError(t)
-    return int(m.group(1)) * 60 + int(m.group(2) or 0)
+    minuten = int(teile[0]) * 60
+    if len(teile) >= 2:
+        minuten += int(teile[1])
+    return minuten
 
 
 def importiert(name):
@@ -202,9 +191,13 @@ def importiert(name):
 
 
 def simulieren(ordner):
-    db = {}            # Schlüssel -> Dauer
+    db = {}
     gelesen = neu = doppelt = defekt = 0
-    pfade = sorted(p for p in glob.glob(os.path.join(ordner, "*.xlsx")) if importiert(os.path.basename(p)))
+    pfade = []
+    for p in glob.glob(os.path.join(ordner, "*.xlsx")):
+        if importiert(os.path.basename(p)):
+            pfade.append(p)
+    pfade.sort()
     for pfad in pfade:
         ws = openpyxl.load_workbook(pfad).worksheets[0]
         nach, vor = str(ws["B3"].value).strip(), str(ws["B4"].value).strip()
@@ -213,15 +206,22 @@ def simulieren(ordner):
         while ws.cell(r, 1).value is not None:
             try:
                 d = ws.cell(r, 1).value
-                d = d.date() if isinstance(d, dt.datetime) else dt.datetime.strptime(d.strip(), "%d.%m.%Y").date()
-                teile = str(ws.cell(r, 3).value).split("-")
+                if isinstance(d, dt.datetime):
+                    d = d.date()
+                else:
+                    try:
+                        d = dt.datetime.strptime(d.strip(), "%d.%m.%Y").date()
+                    except ValueError:
+                        d = dt.datetime.strptime(d.strip(), "%d.%m.%y").date()
+                zeit = str(ws.cell(r, 3).value).replace("\u2013", "-").replace("\u2014", "-")
+                teile = zeit.split("-")
                 if len(teile) != 2:
                     raise ValueError("Arbeitszeit")
                 b, e = sorted((uhrzeit(teile[0]), uhrzeit(teile[1])))
                 key = (nach, vor, d, b, e, str(ws.cell(r, 2).value).strip(), str(ws.cell(r, 5).value).strip())
                 eintraege.append(key)
             except ValueError:
-                defekt += 1      # nur diese Zeile überspringen
+                defekt += 1
             r += 1
         for key in eintraege:
             gelesen += 1
@@ -235,7 +235,10 @@ def simulieren(ordner):
 
 def bericht(titel, ordner):
     n, gelesen, neu, doppelt, defekt, db = simulieren(ordner)
-    maxkey = max(db, key=lambda k: db[k])
+    maxkey = None
+    for k in db:
+        if maxkey is None or db[k] > db[maxkey]:
+            maxkey = k
     zeitsumme = {}
     anzahl = {}
     for k, dauer in db.items():
@@ -268,8 +271,6 @@ md += bericht("Szenario A: nur dieser Ordner (`/imp testdaten\\erweitert`)", HIE
 md.append("")
 
 # Szenario B: zusammen mit den bisherigen Testdateien in einem Ordner
-import shutil
-import tempfile
 with tempfile.TemporaryDirectory() as tmp:
     for p in glob.glob(os.path.join(HIER, "..", "*.xlsx")) + glob.glob(os.path.join(HIER, "*.xlsx")):
         shutil.copy(p, tmp)

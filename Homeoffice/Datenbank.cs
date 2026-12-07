@@ -2,20 +2,10 @@ using System.Data.SQLite;
 
 namespace Homeoffice
 {
-    /// <summary>
-    /// Alles, was mit der SQLite-Datenbank zu tun hat:
-    /// Tabellen anlegen, Daten schreiben (Load-Schritt des ETL-Prozesses) und Auswertungen.
-    /// </summary>
     public static class Datenbank
     {
         public const string Dateiname = "homeoffice.db";
 
-        // Tabellen werden nur angelegt, wenn sie noch nicht existieren.
-        // Die Datenbank wird also NIE gelöscht oder neu erzeugt, sondern weiter gefüllt.
-        // COLLATE NOCASE: "Mustermann" und "mustermann" sind derselbe Mitarbeiter (gilt auch
-        // für die Doublettenprüfung). Die zuerst importierte Schreibweise bleibt gespeichert.
-        // ponytail: NOCASE kennt nur A-Z, "SCHRÖDER" und "Schröder" bleiben verschieden.
-        // Bei Bedarf Namen vor dem Speichern in C# vereinheitlichen.
         const string SqlTabellen = @"
             CREATE TABLE IF NOT EXISTS Mitarbeiter (
                 MitarbeiterID   INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,15 +39,12 @@ namespace Homeoffice
                 UNIQUE (MitarbeiterID, Datum, Beginn, Ende, TaetigkeitID, VorgesetzterID)
             );";
 
-        /// <summary>
-        /// Öffnet die Datenbank im angegebenen Ordner. Existiert sie noch nicht,
-        /// legt SQLite die Datei an und die Tabellen werden erstellt.
-        /// </summary>
         public static SQLiteConnection Oeffnen(string ordner)
         {
             string pfad = Path.Combine(ordner, Dateiname);
-            string verbindungsText = new SQLiteConnectionStringBuilder { DataSource = pfad }.ConnectionString;
-            SQLiteConnection verbindung = new SQLiteConnection(verbindungsText);
+            SQLiteConnectionStringBuilder builder = new SQLiteConnectionStringBuilder();
+            builder.DataSource = pfad;
+            SQLiteConnection verbindung = new SQLiteConnection(builder.ConnectionString);
             verbindung.Open();
 
             using (SQLiteCommand befehl = new SQLiteCommand("PRAGMA foreign_keys = ON;" + SqlTabellen, verbindung))
@@ -67,14 +54,6 @@ namespace Homeoffice
             return verbindung;
         }
 
-        // ------------------------------------------------------------------
-        // Import
-        // ------------------------------------------------------------------
-
-        /// <summary>
-        /// Schreibt einen Eintrag in die Datenbank.
-        /// Rückgabe: true = neu eingefügt, false = Doublette (war schon vorhanden).
-        /// </summary>
         public static bool EintragSpeichern(SQLiteConnection verbindung, SQLiteTransaction transaktion, Eintrag e)
         {
             long mitarbeiterId = IdHolen(verbindung, transaktion,
@@ -92,8 +71,6 @@ namespace Homeoffice
                 "SELECT VorgesetzterID FROM Vorgesetzter WHERE Nachname = $a;",
                 e.Vorgesetzter, null);
 
-            // INSERT OR IGNORE: verletzt der Datensatz die UNIQUE-Regel (Doublette),
-            // wird er einfach nicht eingefügt.
             string sql = @"
                 INSERT OR IGNORE INTO Arbeitseintrag
                     (MitarbeiterID, Datum, Beginn, Ende, DauerMinuten, TaetigkeitID, VorgesetzterID)
@@ -114,30 +91,25 @@ namespace Homeoffice
             }
         }
 
-        /// <summary>
-        /// Legt einen Stammdatensatz (Mitarbeiter, Tätigkeit, Vorgesetzter) an,
-        /// falls es ihn noch nicht gibt, und liefert dessen ID zurück.
-        /// </summary>
         static long IdHolen(SQLiteConnection verbindung, SQLiteTransaction transaktion,
                             string sqlEinfuegen, string sqlSuchen, string wertA, string wertB)
         {
-            using (SQLiteCommand befehl = new SQLiteCommand(sqlEinfuegen, verbindung, transaktion))
+            using (SQLiteCommand einfuegen = new SQLiteCommand(sqlEinfuegen, verbindung, transaktion))
             {
-                befehl.Parameters.AddWithValue("$a", wertA);
-                if (wertB != null) befehl.Parameters.AddWithValue("$b", wertB);
-                befehl.ExecuteNonQuery();
+                einfuegen.Parameters.AddWithValue("$a", wertA);
+                if (wertB != null) einfuegen.Parameters.AddWithValue("$b", wertB);
+                einfuegen.ExecuteNonQuery();
+            }
 
-                // Gleicher Befehl, gleiche Parameter – nur das SQL wechselt
-                befehl.CommandText = sqlSuchen;
-                return Convert.ToInt64(befehl.ExecuteScalar());
+            using (SQLiteCommand suchen = new SQLiteCommand(sqlSuchen, verbindung, transaktion))
+            {
+                suchen.Parameters.AddWithValue("$a", wertA);
+                if (wertB != null) suchen.Parameters.AddWithValue("$b", wertB);
+                return Convert.ToInt64(suchen.ExecuteScalar());
             }
         }
 
-        // ------------------------------------------------------------------
-        // Auswertungen
-        // ------------------------------------------------------------------
-
-        /// <summary>/show – komplette Tabelle ausgeben.</summary>
+        // /show
         public static void AllesAnzeigen(SQLiteConnection verbindung)
         {
             string sql = @"
@@ -176,7 +148,7 @@ namespace Homeoffice
             Console.WriteLine(anzahl + " Einträge");
         }
 
-        /// <summary>/count – Anzahl der Einträge.</summary>
+        // /count
         public static void AnzahlAnzeigen(SQLiteConnection verbindung)
         {
             using (SQLiteCommand befehl = new SQLiteCommand("SELECT COUNT(*) FROM Arbeitseintrag;", verbindung))
@@ -186,10 +158,7 @@ namespace Homeoffice
             }
         }
 
-        /// <summary>
-        /// /max – längste Arbeitszeit mit Datum.
-        /// Haben mehrere Einträge die gleiche (längste) Dauer, werden alle ausgegeben.
-        /// </summary>
+        // /max
         public static void MaximumAnzeigen(SQLiteConnection verbindung)
         {
             string sql = @"
@@ -225,7 +194,7 @@ namespace Homeoffice
             }
         }
 
-        /// <summary>/time – Gesamtarbeitszeit je Mitarbeiter.</summary>
+        // /time
         public static void ZeitJeMitarbeiterAnzeigen(SQLiteConnection verbindung)
         {
             string sql = @"
