@@ -3,14 +3,6 @@ using System.Data.SQLite;
 
 namespace Homeoffice
 {
-    /// <summary>
-    /// LF08-Projekt: Homeoffice-Zeiterfassung
-    /// Importiert Excel-Dateien in eine SQLite-Datenbank (ETL) und wertet sie aus.
-    ///
-    /// Aufruf:  homeoffice.exe /befehl [Ordner]
-    /// Ohne Ordnerangabe wird das aktuelle Verzeichnis verwendet.
-    /// Dort liegen die Excel-Dateien und die Datenbank homeoffice.db.
-    /// </summary>
     class Program
     {
         static readonly string[] Projektbeteiligte =
@@ -22,7 +14,7 @@ namespace Homeoffice
 
         static int Main(string[] args)
         {
-            // Damit Umlaute (ä, ö, ü) in der Windows-Konsole richtig erscheinen
+            // Umlaute in der Konsole
             Console.OutputEncoding = Encoding.UTF8;
 
             if (args.Length == 0)
@@ -54,13 +46,10 @@ namespace Homeoffice
                     case "/imp":
                         return Importieren(ordner);
                     case "/show":
-                        return Auswerten(ordner, Datenbank.AllesAnzeigen);
                     case "/count":
-                        return Auswerten(ordner, Datenbank.AnzahlAnzeigen);
                     case "/max":
-                        return Auswerten(ordner, Datenbank.MaximumAnzeigen);
                     case "/time":
-                        return Auswerten(ordner, Datenbank.ZeitJeMitarbeiterAnzeigen);
+                        return Auswerten(ordner, befehl);
                     default:
                         Console.WriteLine("Unbekannter Befehl: " + args[0]);
                         HilfeAnzeigen();
@@ -83,9 +72,6 @@ namespace Homeoffice
             }
         }
 
-        /// <summary>
-        /// /imp – alle Excel-Dateien im Ordner einlesen und in die Datenbank schreiben.
-        /// </summary>
         static int Importieren(string ordner)
         {
             string[] dateien = ExcelImport.DateienSuchen(ordner);
@@ -103,18 +89,15 @@ namespace Homeoffice
 
             using (SQLiteConnection verbindung = Datenbank.Oeffnen(ordner))
             {
-                // Eine Transaktion für den ganzen Import: bei vielen Dateien
-                // um ein Vielfaches schneller als jeder INSERT einzeln.
                 using (SQLiteTransaction transaktion = verbindung.BeginTransaction())
                 {
                     foreach (string datei in dateien)
                     {
                         List<Eintrag> eintraege;
+                        List<string> zeilenFehler;
                         try
                         {
-                            // Erst die ganze Datei lesen, dann schreiben. Einzelne unlesbare
-                            // Zeilen werden gemeldet, der Rest der Datei wird importiert.
-                            eintraege = ExcelImport.DateiLesen(datei, out List<string> zeilenFehler);
+                            eintraege = ExcelImport.DateiLesen(datei, out zeilenFehler);
                             foreach (string meldung in zeilenFehler)
                             {
                                 Console.WriteLine("  Zeile übersprungen: " + Path.GetFileName(datei) + ", " + meldung);
@@ -161,11 +144,7 @@ namespace Homeoffice
             return fehlerhafteZeilen + fehlerhafteDateien > 0 ? 1 : 0;
         }
 
-        /// <summary>
-        /// Öffnet die Datenbank und führt die übergebene Auswertung aus.
-        /// "auswertung" ist eine Methode als Parameter, z. B. Datenbank.AnzahlAnzeigen.
-        /// </summary>
-        static int Auswerten(string ordner, Action<SQLiteConnection> auswertung)
+        static int Auswerten(string ordner, string befehl)
         {
             if (!File.Exists(Path.Combine(ordner, Datenbank.Dateiname)))
             {
@@ -175,7 +154,22 @@ namespace Homeoffice
 
             using (SQLiteConnection verbindung = Datenbank.Oeffnen(ordner))
             {
-                auswertung(verbindung);
+                if (befehl == "/show")
+                {
+                    Datenbank.AllesAnzeigen(verbindung);
+                }
+                else if (befehl == "/count")
+                {
+                    Datenbank.AnzahlAnzeigen(verbindung);
+                }
+                else if (befehl == "/max")
+                {
+                    Datenbank.MaximumAnzeigen(verbindung);
+                }
+                else
+                {
+                    Datenbank.ZeitJeMitarbeiterAnzeigen(verbindung);
+                }
             }
 
             return 0;
